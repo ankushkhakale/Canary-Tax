@@ -42,7 +42,7 @@ def append_locations(receipt_path, base, head):
     repo_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
     locations = ["", "#### Candidate diff locations", ""]
     for label in labels:
-        token = re.compile(rf"(?<![\w:]){re.escape(label)}(?![\w:])")
+        token = re.compile(rf"(?<![\w:]){re.escape(label)}(?!\w)")
         matches = [(path, line) for path, line, text in lines if token.search(text)]
         if not matches:
             locations.append(f"- `{label}` has no matching added line in the diff.")
