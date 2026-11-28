@@ -18,16 +18,10 @@ jobs:
     outputs:
       verdict: ${{ steps.receipt.outputs.verdict }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out PR merge result
+        uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-          persist-credentials: false
-
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: baseline
           persist-credentials: false
 
       - uses: actions/setup-go@v5
@@ -37,6 +31,18 @@ jobs:
 
       - name: Run Go checks
         run: go test -race ./... && go vet ./...
+
+      - name: Check out candidate revision
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git switch --detach "$HEAD_SHA"
+
+      - name: Check out baseline revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
 
       - name: Build baseline gate
         working-directory: baseline
