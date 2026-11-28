@@ -4,62 +4,133 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: canarytax-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   telemetry-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      verdict: ${{ steps.receipt.outputs.verdict }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23"
+          go-version-file: go.mod
+          cache: false
 
-      - name: Run unit tests
+      - name: Run Go checks
         run: go test -race ./... && go vet ./...
 
-      - name: Build canarytax CLI
-        run: go build -o bin/canarytax ./cmd/canarytax
-
-      - name: Boot LGTM + Alloy sandbox
-        run: docker compose up -d --build
-
-      - name: Wait for Prometheus & checkout-api readiness
+      - name: Build baseline gate
+        working-directory: baseline
         run: |
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:9090/-/ready && curl -sf http://localhost:8080/healthz; then
-              exit 0
-            fi
-            sleep 2
-          done
-          exit 1
+          if [[ ! -f docker-compose.yml || ! -f pricing.json ]]; then
+            echo "::error::The PR base does not have a runnable CanaryTax stack."
+            exit 2
+          fi
+          go build -o "$RUNNER_TEMP/canarytax" ./cmd/canarytax
 
-      - name: Snapshot baseline (main)
+      - name: Capture baseline and candidate
         run: |
-          git checkout "${{ github.event.pull_request.base.sha }}"
-          docker compose up -d --build checkout-api
-          docker run --rm -i --network host -v "$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
-          ./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/base.json
+          mkdir -p "$RUNNER_TEMP/receipt"
+          bash .github/scripts/capture-telemetry.sh baseline "$RUNNER_TEMP/baseline.json"
+          bash .github/scripts/capture-telemetry.sh . "$RUNNER_TEMP/candidate.json"
 
-      - name: Snapshot candidate PR (HEAD)
+      - name: Generate telemetry receipt
+        id: receipt
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
-          git checkout "${{ github.event.pull_request.head.sha }}"
-          docker compose up -d --build checkout-api
-          docker run --rm -i --network host -v "$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
-          ./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/head.json
+          receipt="$RUNNER_TEMP/receipt/report.md"
+          result=0
+          "$RUNNER_TEMP/canarytax" check --pricing baseline/pricing.json \
+            --base-file "$RUNNER_TEMP/baseline.json" --head-file "$RUNNER_TEMP/candidate.json" \
+            --commit "$HEAD_SHA" --author "$PR_AUTHOR" --branch "$HEAD_REF" \
+            --format markdown > "$receipt" || result=$?
+          case "$result" in
+            0|1) ;;
+            *) exit "$result" ;;
+          esac
+          python3 .github/scripts/receipt-locations.py "$receipt" "$BASE_SHA" "$HEAD_SHA"
+          cat "$receipt" >> "$GITHUB_STEP_SUMMARY"
+          echo "verdict=$result" >> "$GITHUB_OUTPUT"
 
-      - name: Evaluate PR Telemetry Bill Receipt
-        run: |
-          ./bin/canarytax check \
-            --pricing pricing.json \
-            --base-file /tmp/base.json \
-            --head-file /tmp/head.json \
-            --commit "${{ github.event.pull_request.head.sha }}" \
-            --author "${{ github.actor }}" \
-            --branch "${{ github.head_ref }}" \
-            --format markdown | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.receipt.outputs.verdict != ''
+        with:
+          name: canarytax-receipt
+          path: ${{ runner.temp }}/receipt/report.md
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Teardown sandbox
-        if: always()
-        run: docker compose down -v
+      - name: Enforce gate verdict
+        env:
+          VERDICT: ${{ steps.receipt.outputs.verdict }}
+        run: test "$VERDICT" = 0
+
+  post-receipt:
+    needs: telemetry-gate
+    if: ${{ always() && !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.telemetry-gate.outputs.verdict != ''
+        with:
+          name: canarytax-receipt
+          path: ${{ runner.temp }}/canarytax-receipt
+
+      - name: Create or update telemetry receipt
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
+            if (pr.state !== 'open' || pr.head.sha !== context.payload.pull_request.head.sha) {
+              return;
+            }
+
+            const marker = '<!-- canarytax:telemetry-receipt -->';
+            const receiptPath = path.join(process.env.RUNNER_TEMP, 'canarytax-receipt', 'report.md');
+            const receipt = fs.existsSync(receiptPath)
+              ? fs.readFileSync(receiptPath, 'utf8').replaceAll('@', '&#64;')
+              : '### CanaryTax PR Telemetry Bill Receipt\n\nMeasurement failed before a verdict was available.';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const body = `${marker}\n${receipt.trim()}\n\n[View workflow run](${runUrl})`;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const current = comments.find(comment =>
+              comment.user?.login === 'github-actions[bot]' && comment.body?.startsWith(marker + '\n')
+            );
+            if (current) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: current.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

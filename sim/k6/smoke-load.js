@@ -1,7 +1,18 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
-export const options = {
+export const options = __ENV.CANARYTAX_CI === '1' ? {
+  scenarios: {
+    checkout: {
+      executor: 'shared-iterations',
+      vus: 10,
+      iterations: 800,
+      maxDuration: '1m',
+      gracefulStop: '0s',
+    },
+  },
+  thresholds: { checks: ['rate==1'], iterations: ['count==800'] },
+} : {
   vus: 40,
   duration: '30s',
 };
