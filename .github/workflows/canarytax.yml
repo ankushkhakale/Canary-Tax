@@ -1,0 +1,65 @@
+name: CanaryTax PR Telemetry Gate
+
+on:
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  telemetry-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Run unit tests
+        run: go test -race ./... && go vet ./...
+
+      - name: Build canarytax CLI
+        run: go build -o bin/canarytax ./cmd/canarytax
+
+      - name: Boot LGTM + Alloy sandbox
+        run: docker compose up -d --build
+
+      - name: Wait for Prometheus & checkout-api readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9090/-/ready && curl -sf http://localhost:8080/healthz; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
+      - name: Snapshot baseline (main)
+        run: |
+          git checkout "${{ github.event.pull_request.base.sha }}"
+          docker compose up -d --build checkout-api
+          docker run --rm -i --network host -v "$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
+          ./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/base.json
+
+      - name: Snapshot candidate PR (HEAD)
+        run: |
+          git checkout "${{ github.event.pull_request.head.sha }}"
+          docker compose up -d --build checkout-api
+          docker run --rm -i --network host -v "$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
+          ./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/head.json
+
+      - name: Evaluate PR Telemetry Bill Receipt
+        run: |
+          ./bin/canarytax check \
+            --pricing pricing.json \
+            --base-file /tmp/base.json \
+            --head-file /tmp/head.json \
+            --commit "${{ github.event.pull_request.head.sha }}" \
+            --author "${{ github.actor }}" \
+            --branch "${{ github.head_ref }}" \
+            --format markdown | tee "$GITHUB_STEP_SUMMARY"
+
+      - name: Teardown sandbox
+        if: always()
+        run: docker compose down -v

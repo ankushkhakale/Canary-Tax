@@ -1,0 +1,17 @@
+{
+  "currency": {
+    "usd_to_inr": 84.0
+  },
+  "unit_rates_usd_per_month": {
+    "per_1000_active_series": 8.0,
+    "per_gb_logs_ingested": 0.5,
+    "per_gb_traces_ingested": 0.5,
+    "avg_span_bytes": 1200
+  },
+  "gate_thresholds": {
+    "max_label_cardinality": 150,
+    "max_delta_series_pct": 25.0,
+    "max_delta_series_abs": 500,
+    "max_monthly_tax_inr": 15000.0
+  }
+}
