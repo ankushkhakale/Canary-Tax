@@ -36,7 +36,7 @@
       "id": 1,
       "type": "stat",
       "title": "Estimated Monthly Savings (INR)",
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 5, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -63,7 +63,7 @@
       "id": 2,
       "type": "stat",
       "title": "Active Quarantines",
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "gridPos": { "h": 8, "w": 5, "x": 5, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -89,7 +89,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Active Series Over Time",
-      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "gridPos": { "h": 8, "w": 7, "x": 10, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -103,7 +103,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Samples Appended/sec",
-      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "gridPos": { "h": 8, "w": 7, "x": 17, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -117,7 +117,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "Loki Ingestion Bytes/sec",
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 5 },
+      "gridPos": { "h": 9, "w": 8, "x": 0, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -134,7 +134,7 @@
       "id": 5,
       "type": "timeseries",
       "title": "Tempo Spans/sec",
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "gridPos": { "h": 9, "w": 8, "x": 8, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -148,7 +148,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Live 5xx Error Rate & Exemplars",
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {

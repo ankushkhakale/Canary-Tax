@@ -1,0 +1,10 @@
+language: en-US
+reviews:
+  profile: chill
+  high_level_summary: true
+  collapse_walkthrough: true
+  review_status: true
+  path_filters:
+    - "!deploy/grafana/provisioning/dashboards/*.json"
+    - "!**/*.bak"
+    - "!**/*.tmp"
