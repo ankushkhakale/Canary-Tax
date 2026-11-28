@@ -16,12 +16,12 @@ config:
 	docker compose config --quiet
 
 health:
-	@curl -sf http://localhost:9090/-/ready && echo "prometheus: ready"
-	@curl -sf http://localhost:12345/-/ready && echo "alloy: ready"
-	@curl -sf http://localhost:3100/ready && echo "loki: ready"
-	@curl -sf http://localhost:3200/ready && echo "tempo: ready"
-	@curl -sf http://localhost:3000/api/health && echo "grafana: ready"
-	@curl -sf http://localhost:8080/healthz && echo "checkout-api: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:9090/-/ready && echo "prometheus: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:12345/-/ready && echo "alloy: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:3100/ready && echo "loki: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:3200/ready && echo "tempo: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health && echo "grafana: ready"
+	@curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8080/healthz && echo "checkout-api: ready"
 
 build:
 	go build -o bin/canarytax ./cmd/canarytax
@@ -31,14 +31,17 @@ test:
 	go vet ./...
 
 pr-bad: build
+	@docker compose stop canarytax || true
 	@curl -sf -X POST "http://localhost:8080/chaos/mode?cardinality=off&logflood=off&errors=off" > /dev/null
 	@docker run --rm -i --network host -v "$$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
+	@sleep 7
 	@./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/canarytax-base.json
 	@curl -sf -X POST "http://localhost:8080/chaos/mode?cardinality=on&logflood=on&errors=off" > /dev/null
 	@docker run --rm -i --network host -v "$$PWD/sim/k6:/scripts" grafana/k6 run /scripts/smoke-load.js
 	@sleep 7
 	@./bin/canarytax check --prom-url http://localhost:9090 --snapshot-out /tmp/canarytax-head.json
 	@curl -sf -X POST "http://localhost:8080/chaos/mode?cardinality=off&logflood=off&errors=off" > /dev/null
+	@docker compose start canarytax || true
 	@./bin/canarytax check --pricing pricing.json --base-file /tmp/canarytax-base.json --head-file /tmp/canarytax-head.json
 
 pr-good: build

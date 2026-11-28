@@ -1,0 +1,92 @@
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.processor.tail_sampling.cost_guard.input]
+    logs   = [otelcol.exporter.loki.default.input]
+  }
+}
+
+otelcol.processor.tail_sampling "cost_guard" {
+  decision_wait = "5s"
+  policy {
+    name = "keep-all-errors"
+    type = "status_code"
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+  policy {
+    name = "keep-slow-traces"
+    type = "latency"
+    latency {
+      threshold_ms = 500
+    }
+  }
+  policy {
+    name = "sample-healthy-5pct"
+    type = "probabilistic"
+    probabilistic {
+      sampling_percentage = 5
+    }
+  }
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
+
+otelcol.exporter.loki "default" {
+  forward_to = [loki.process.canarytax_guard.receiver]
+}
+
+loki.process "canarytax_guard" {
+  stage.drop {
+    expression = ".*\"severityText\":\"DEBUG\"|.*\"level\":\"DEBUG\".*"
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+prometheus.scrape "checkout_api" {
+  job_name = "checkout-api"
+  targets = [{
+    __address__ = "checkout-api:8080",
+  }]
+  metrics_path    = "/metrics"
+  scrape_interval = "5s"
+  scrape_timeout  = "4s"
+  forward_to      = [prometheus.relabel.canarytax_guard.receiver]
+}
+
+prometheus.relabel "canarytax_guard" {
+  rule {
+    action = "labeldrop"
+    regex  = "^(le)$"
+  }
+  forward_to = [prometheus.remote_write.local.receiver]
+}
+
+prometheus.remote_write "local" {
+  endpoint {
+    url            = "http://prometheus:9090/api/v1/write"
+    send_exemplars = true
+  }
+}

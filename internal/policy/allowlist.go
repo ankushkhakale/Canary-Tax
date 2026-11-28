@@ -12,6 +12,11 @@ var ProtectedLabels = map[string]bool{
 	"status_code": true,
 	"http_method": true,
 	"level":       true,
+	"le":          true,
+	"quantile":    true,
+	"handler":     true,
+	"method":      true,
+	"code":        true,
 }
 
 func IsProtected(label string) bool {

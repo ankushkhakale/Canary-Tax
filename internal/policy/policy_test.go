@@ -7,7 +7,10 @@ import (
 )
 
 func TestProtectedLabelsImmutable(t *testing.T) {
-	required := []string{"__name__", "job", "instance", "service", "env", "namespace", "pod", "status_code", "http_method", "level"}
+	required := []string{
+		"__name__", "job", "instance", "service", "env", "namespace", "pod",
+		"status_code", "http_method", "level", "le", "quantile", "handler", "method", "code",
+	}
 	for _, lbl := range required {
 		if !IsProtected(lbl) {
 			t.Fatalf("protected label %q must be in ProtectedLabels", lbl)
