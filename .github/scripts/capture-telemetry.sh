@@ -32,9 +32,17 @@ docker run --rm --network "${COMPOSE_PROJECT_NAME}_canarytax" \
   -v "$load_dir:/scripts:ro" grafana/k6 run \
   --env CANARYTAX_CI=1 --env BASE_URL=http://checkout-api:8080 /scripts/smoke-load.js
 
+# Cover the exporter batch, trace decision window, scrape interval, and clock rounding.
+settled_after=$(( $(date +%s) + 12 ))
+ready_query="min(timestamp(http_requests_total{service=\"checkout-api\"})) > $settled_after
+and min(timestamp(loki_distributor_bytes_received_total)) > $settled_after
+and min(timestamp(tempo_distributor_spans_received_total)) > $settled_after
+and sum(rate(loki_distributor_bytes_received_total[1m])) > 0
+and sum(rate(tempo_distributor_spans_received_total[1m])) > 0"
+
 for attempt in {1..15}; do
   response="$(curl --fail --silent --show-error --max-time 5 -G \
-    --data-urlencode 'query=count(http_requests_total{service="checkout-api"}) > 0 and sum(rate(loki_distributor_bytes_received_total[1m])) > 0 and sum(rate(tempo_distributor_spans_received_total[1m])) > 0' \
+    --data-urlencode "query=$ready_query" \
     http://localhost:9090/api/v1/query)"
   if jq -e '.status == "success" and (.data.result | length > 0)' <<< "$response" >/dev/null; then
     "$RUNNER_TEMP/canarytax" check --snapshot-out "$snapshot_path"
@@ -43,5 +51,5 @@ for attempt in {1..15}; do
   sleep 2
 done
 
-echo "::error::Checkout metrics, logs, and traces must all reach the telemetry backends."
+echo "::error::Fresh checkout metrics, logs, and traces did not arrive after the workload."
 exit 2
