@@ -4,6 +4,11 @@ reviews:
   high_level_summary: true
   collapse_walkthrough: true
   review_status: true
+  auto_review:
+    enabled: true
+    base_branches:
+      - develop
+      - main
   path_filters:
     - "!deploy/grafana/provisioning/dashboards/*.json"
     - "!**/*.bak"
