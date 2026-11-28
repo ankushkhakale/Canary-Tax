@@ -168,8 +168,8 @@
       "id": 8,
       "type": "timeseries",
       "title": "Alert Hygiene",
-      "description": "Prometheus counts firing payment alerts. Alertmanager counts suppressed alerts across this local stack.",
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "description": "Prometheus counts firing payment alerts before inhibition. Alertmanager reports active and suppressed alerts across this local stack.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 17 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -184,8 +184,13 @@
         },
         {
           "expr": "sum(alertmanager_alerts{job=\"alertmanager\",state=\"suppressed\"})",
-          "legendFormat": "Alerts suppressed by Alertmanager",
+          "legendFormat": "Suppressed in Alertmanager",
           "refId": "C"
+        },
+        {
+          "expr": "sum(alertmanager_alerts{job=\"alertmanager\",state=\"active\"})",
+          "legendFormat": "Active in Alertmanager",
+          "refId": "D"
         }
       ],
       "fieldConfig": {
