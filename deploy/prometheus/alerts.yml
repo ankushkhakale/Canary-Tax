@@ -1,0 +1,27 @@
+groups:
+  - name: payment-worker
+    rules:
+      - alert: PaymentDatabaseUnavailable
+        expr: payment_worker_database_up{job="payment-worker"} == 0
+        labels:
+          severity: critical
+          signal: root_cause
+          dependency: payment_database
+        annotations:
+          summary: Payment database probe is failing
+      - alert: PaymentOperationUnavailable
+        expr: payment_worker_operation_up{job="payment-worker"} == 0
+        for: 10s
+        labels:
+          severity: warning
+          signal: symptom
+          dependency: payment_database
+        annotations:
+          summary: 'Payment operation {{ $labels.operation }} is unavailable'
+      - alert: PaymentWorkerUnreachable
+        expr: up{job="payment-worker"} == 0
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Prometheus cannot scrape the payment worker

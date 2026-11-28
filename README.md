@@ -24,6 +24,17 @@ make test        # go test -race ./... && go vet ./...
 make down        # Stop stack
 ```
 
+## Payment alert demo
+
+With the stack running, inject a payment database fault with
+`curl -fsS -X POST 'http://localhost:8081/fault?mode=database'`.
+Prometheus evaluates the database alert and the downstream payment operation
+alerts. Alertmanager inhibits the operation alerts while the database alert is
+active. The Alert Hygiene panel shows firing and suppressed counts.
+
+Use `mode=authorize` to exercise one operation failure with a healthy database.
+Use `mode=none` to restore all probes.
+
 ## Endpoints
 
 | Service | URL | Purpose |

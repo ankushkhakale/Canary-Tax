@@ -34,6 +34,7 @@ services:
       - "9090:9090"
     volumes:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
     networks:
       - canarytax
@@ -110,6 +111,15 @@ services:
       - "8080:8080"
     depends_on:
       - alloy
+    networks:
+      - canarytax
+
+  payment-worker:
+    build:
+      context: .
+      dockerfile: sim/payment-worker/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8081"
     networks:
       - canarytax
 

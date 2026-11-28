@@ -15,9 +15,16 @@ receivers:
 
 inhibit_rules:
   - source_matchers:
+      - alertname="PaymentDatabaseUnavailable"
+      - signal="root_cause"
       - severity="critical"
+      - dependency="payment_database"
     target_matchers:
+      - alertname="PaymentOperationUnavailable"
+      - signal="symptom"
       - severity="warning"
+      - dependency="payment_database"
     equal:
       - service
       - env
+      - dependency
