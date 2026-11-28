@@ -53,6 +53,9 @@ otelcol.exporter.loki "default" {
 }
 
 loki.process "canarytax_guard" {
+  stage.drop {
+    expression = ".*\"severityText\":\"DEBUG\"|.*\"level\":\"DEBUG\".*"
+  }
   forward_to = [loki.write.local.receiver]
 }
 
@@ -63,15 +66,21 @@ loki.write "local" {
 }
 
 prometheus.scrape "checkout_api" {
+  job_name = "checkout-api"
   targets = [{
     __address__ = "checkout-api:8080",
   }]
   metrics_path    = "/metrics"
   scrape_interval = "5s"
+  scrape_timeout  = "4s"
   forward_to      = [prometheus.relabel.canarytax_guard.receiver]
 }
 
 prometheus.relabel "canarytax_guard" {
+  rule {
+    action = "labeldrop"
+    regex  = "^(user_id)$"
+  }
   forward_to = [prometheus.remote_write.local.receiver]
 }
 
