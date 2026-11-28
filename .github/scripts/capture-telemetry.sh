@@ -28,8 +28,9 @@ for url in \
     --retry-all-errors "$url" >/dev/null
 done
 
-docker run --rm --network host -v "$load_dir:/scripts:ro" \
-  grafana/k6 run --env CANARYTAX_CI=1 /scripts/smoke-load.js
+docker run --rm --network "${COMPOSE_PROJECT_NAME}_canarytax" \
+  -v "$load_dir:/scripts:ro" grafana/k6 run \
+  --env CANARYTAX_CI=1 --env BASE_URL=http://checkout-api:8080 /scripts/smoke-load.js
 
 for attempt in {1..15}; do
   response="$(curl --fail --silent --show-error --max-time 5 -G \
