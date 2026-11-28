@@ -57,7 +57,7 @@
             ]
           }
         }
-      }
+    }
     },
     {
       "id": 2,
@@ -163,6 +163,34 @@
           "refId": "B"
         }
       ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Alert Hygiene",
+      "description": "Prometheus counts firing payment alerts. Alertmanager counts suppressed alerts across this local stack.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(ALERTS{alertname=\"PaymentDatabaseUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Database root causes firing",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(ALERTS{alertname=\"PaymentOperationUnavailable\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Payment symptoms firing",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(alertmanager_alerts{job=\"alertmanager\",state=\"suppressed\"})",
+          "legendFormat": "Alerts suppressed by Alertmanager",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "decimals": 0, "min": 0 }
+      }
     }
   ]
 }

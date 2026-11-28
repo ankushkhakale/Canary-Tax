@@ -2,6 +2,9 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+rule_files:
+  - /etc/prometheus/alerts.yml
+
 alerting:
   alertmanagers:
     - static_configs:
@@ -33,3 +36,16 @@ scrape_configs:
     static_configs:
       - targets:
           - canarytax:9101
+
+  - job_name: payment-worker
+    static_configs:
+      - targets:
+          - payment-worker:8081
+        labels:
+          service: payment-worker
+          env: demo
+
+  - job_name: alertmanager
+    static_configs:
+      - targets:
+          - alertmanager:9093
