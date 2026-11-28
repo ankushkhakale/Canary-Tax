@@ -207,7 +207,7 @@ func guardTick(
 	quarantined map[string]int64,
 	logger *slog.Logger,
 ) {
-	tickCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	tickCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
 	snap, err := promClient.FetchTSDB(tickCtx)

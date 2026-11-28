@@ -31,7 +31,7 @@ func NewReconciler(templatePath, configPath, alloyURL string, logger *slog.Logge
 		TemplatePath: templatePath,
 		ConfigPath:   configPath,
 		AlloyURL:     strings.TrimRight(alloyURL, "/"),
-		HTTPClient:   &http.Client{Timeout: 5 * time.Second},
+		HTTPClient:   &http.Client{Timeout: 20 * time.Second},
 		Logger:       logger,
 	}
 }
