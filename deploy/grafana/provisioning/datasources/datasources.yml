@@ -37,6 +37,8 @@ datasources:
       tracesToLogsV2:
         datasourceUid: loki
         filterByTraceID: true
+        spanStartTimeShift: "-2m"
+        spanEndTimeShift: "2m"
       tracesToMetrics:
         datasourceUid: prometheus
       nodeGraph:
