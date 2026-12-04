@@ -129,3 +129,9 @@ curl -fsS -X POST 'http://localhost:8081/fault?mode=none'       # Restores all p
 | Checkout API | `http://localhost:8080/healthz` | Instrumented Go service + `/chaos/mode` toggles |
 | Payment Worker | `http://localhost:8081/healthz` | Root-cause vs. symptom alert generator (`/fault`) |
 | CanaryTax Guard | `http://localhost:9101/metrics` | Self-observability savings & rollback metrics |
+
+---
+
+## Documentation & Rule #4 Disclosure
+
+Read the [Product Requirements (PRD)](docs/prd.md), [System Design](docs/system-design.md), and [AI Tool Disclosure](AI_DISCLOSURE.md) ([HackCulture Rule #4](https://hackculture.io/hackathons/observability-hackathon-2026) compliance).
