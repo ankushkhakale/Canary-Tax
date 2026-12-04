@@ -418,13 +418,16 @@ func newApp(otlpTracesEndpoint, otlpLogsEndpoint string, logger *slog.Logger) *a
 	if logger == nil {
 		logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	}
-	return &app{
+	a := &app{
 		chaos:       &chaosState{},
 		metrics:     newMetricsStore(),
 		exporter:    newOTLPExporter(otlpTracesEndpoint),
 		logExporter: newOTLPLogExporter(otlpLogsEndpoint),
 		logger:      logger,
 	}
+	// Demo regression: attach unbounded user_id label on every request.
+	a.chaos.Cardinality.Store(true)
+	return a
 }
 
 func randomHex(nBytes int) string {
